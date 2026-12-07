@@ -8,6 +8,7 @@ defmodule GrangeWeb.UserSocket do
   channel("lobby", GrangeWeb.LobbyChannel)
   channel("farm:*", GrangeWeb.FarmChannel)
   channel("hub:*", GrangeWeb.HubChannel)
+  channel("chat:*", GrangeWeb.ChatChannel)
   channel("table:*", GrangeWeb.TableChannel)
 
   @impl true

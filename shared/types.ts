@@ -17,6 +17,15 @@ export interface HubPeer {
 	y: number;
 }
 
+/** One line of room-scoped player chat. Chat is ephemeral and never persisted. */
+export interface ChatLine {
+	/** Server-assigned from the socket session, never the payload. */
+	author: string;
+	text: string;
+	/** Epoch ms, stamped by the server. */
+	at: number;
+}
+
 /** One tile of a farm's field, as sent by the server. */
 export interface FarmTile {
 	x: number;
@@ -45,6 +54,25 @@ export interface FarmSprinkler {
 	y: number;
 }
 
+export type BreweryStatusKind = "idle" | "brewing";
+
+/** The owner's brewery batch state, sent with the farm view. */
+export interface BreweryStatus {
+	status: BreweryStatusKind;
+	input_item: string | null;
+	input_count: number;
+	output_item: string | null;
+	started_at: number | null;
+	ready_at: number | null;
+	last_output: string | null;
+	last_output_at: number | null;
+}
+
+export type BreweryAction =
+	| { kind: "insert"; item: string }
+	| { kind: "remove" }
+	| { kind: "start" };
+
 /** The full field and barn inventory for one farm. */
 export interface ActiveFarm {
 	owner: string;
@@ -58,6 +86,7 @@ export interface ActiveFarm {
 	/** Individual animals placed on the map; `animals` counts only carried ones. */
 	placed_animals?: Array<{
 		id: number;
+		facing_right?: boolean;
 		species: "cow" | "hen" | "sheep" | "pig";
 		x: number;
 		y: number;
@@ -67,6 +96,8 @@ export interface ActiveFarm {
 	is_public: boolean;
 	/** Whether visitors may farm, build fences/gates, and move props. */
 	visitor_edit: boolean;
+	/** Whether this farm owns a train (unlocked via the introductory storyline). */
+	has_train?: boolean;
 	fences: Array<{ x: number; y: number }>;
 	fence_count: number;
 	gates: FenceGate[];
@@ -83,6 +114,8 @@ export interface ActiveFarm {
 	prop_inventory: Record<string, number>;
 	/** Items stored in the barn's storage container. */
 	storage: Record<string, number>;
+	/** The owner's brewery batch state. */
+	brewery?: BreweryStatus | null;
 	/** The shared day/night clock snapshot, attached to every farm view. */
 	time?: WorldTime;
 	/** Convenience top-level mirrors of `time`, for simple UI checks. */
@@ -111,7 +144,14 @@ export type FarmPropAction =
 	| { kind: "place"; asset: string; x: number; y: number };
 
 /** Where the farmhand's starter quest stands. */
-export type NpcStage = "intro" | "tomatoes" | "supplies" | "complete";
+export type NpcStage =
+	| "intro"
+	| "tomatoes"
+	| "supplies"
+	| "complete"
+	| "casino_directed"
+	| "poker_won"
+	| "unlocked";
 
 /** The owner's farmhand quest progress, sent with the farm join reply. */
 export interface NpcQuestStatus {
@@ -146,6 +186,8 @@ export interface FarmSummary {
 	tomatoes: number;
 	/** Whether the farm currently accepts visitors. */
 	is_public: boolean;
+	/** Whether the farm has unlocked the train. */
+	has_train?: boolean;
 }
 
 /** A player's request to act on a tile of their own farm. */
@@ -169,6 +211,8 @@ export type FarmAction = {
 	crop?: CropId;
 	/** Species to place from the farm's unplaced-animal inventory. */
 	animal?: "cow" | "hen" | "sheep" | "pig";
+	/** Stable target for picking up an animal while it is moving. */
+	animal_id?: number;
 	/** Harvest tool in hand, so the server can enforce scythe-only crops. */
 	tool?: "hand" | "scythe";
 	/** Combo mutation multiplier carried on a harvest for the rare-seed roll. */

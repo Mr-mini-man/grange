@@ -1,5 +1,6 @@
 import * as ex from "excalibur";
 import type { HubArea } from "../../shared/types";
+import { isChatComposing } from "../chat/chatStore";
 import {
 	isInventoryBlockingInput,
 	useInventoryStore,
@@ -92,7 +93,8 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 	protected inputManager?: InputManager;
 	private activePrompt: string | null = null;
 	private traveling = false;
-	private paused = false;
+	protected paused = false;
+	private isHubJoined = false;
 	private hubPlayers?: HubPlayers;
 	private bonkFx?: BonkFx;
 	private readonly playerSpeed = 160;
@@ -101,7 +103,13 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 
 	/** A shovel click on another hub player is a cosmetic bonk. */
 	private readonly handleHubClick = (evt: ex.PointerEvent): void => {
-		if (this.paused || this.traveling || isInventoryBlockingInput()) return;
+		if (
+			this.paused ||
+			this.traveling ||
+			isInventoryBlockingInput() ||
+			isChatComposing()
+		)
+			return;
 		const inventory = useInventoryStore.getState();
 		if (inventory.hotbar[inventory.selectedHotbar]?.itemId !== "shovel") return;
 		const target = this.hubPlayers?.bonkAt(evt.worldPos.x, evt.worldPos.y);
@@ -147,10 +155,15 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.frameClock.reset();
 		this.options.onAreaChange(this.options.area);
 		this.setPrompt(null);
+		this.isHubJoined = false;
 		if (this.options.hubArea) {
-			joinHub(this.options.hubArea);
-			this.hubPlayers?.sync(getHubPeers());
-			publishHubPosition(this.player.pos.x, this.player.pos.y);
+			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+			if (hasTrain) {
+				joinHub(this.options.hubArea);
+				this.isHubJoined = true;
+				this.hubPlayers?.sync(getHubPeers());
+				publishHubPosition(this.player.pos.x, this.player.pos.y);
+			}
 		}
 	}
 
@@ -170,6 +183,12 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 
 	/** Syncs and eases remote avatars; subclasses may call it before returning. */
 	protected updateHub(delta: number): void {
+		const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+		if (!hasTrain) return;
+		if (this.options.hubArea && !this.isHubJoined) {
+			joinHub(this.options.hubArea);
+			this.isHubJoined = true;
+		}
 		this.hubPlayers?.sync(getHubPeers());
 		this.hubPlayers?.update(delta);
 	}
@@ -202,6 +221,12 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.bonkFx?.update(step);
 
 		if (!this.inputManager || this.paused) return;
+		// Typing in chat freezes the walker without dropping the hub peers.
+		if (isChatComposing()) {
+			this.player.vel = ex.Vector.Zero;
+			updateFarmerGraphics(this.player, { x: 0, y: 0 });
+			return;
+		}
 		// Freeze the player while a travel animation (the train leaving) plays.
 		if (this.traveling) {
 			this.player.vel = ex.Vector.Zero;
@@ -232,7 +257,10 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		}
 		updateFarmerGraphics(this.player, direction);
 		if (this.options.hubArea) {
-			publishHubPosition(this.player.pos.x, this.player.pos.y);
+			const hasTrain = useGameStore.getState().activeFarm?.has_train !== false;
+			if (hasTrain) {
+				publishHubPosition(this.player.pos.x, this.player.pos.y);
+			}
 		}
 
 		const interaction = this.options.interactions.find(
@@ -242,7 +270,7 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 					(candidate.radius ?? MAX_INTERACTION_DISTANCE),
 		);
 		this.setPrompt(interaction?.prompt ?? null);
-		if (interaction && this.inputManager.consumePress("KeyE", "Enter")) {
+		if (interaction && this.inputManager.consumePress("KeyE")) {
 			this.setPrompt(null);
 			if (interaction.action) {
 				interaction.action();
@@ -283,7 +311,10 @@ export abstract class WalkingScene extends ex.Scene<SceneActivationData> {
 		this.setPrompt(null);
 		this.hubPlayers?.clear();
 		this.bonkFx?.clear();
-		if (this.options.hubArea) leaveHub();
+		if (this.options.hubArea) {
+			leaveHub();
+			this.isHubJoined = false;
+		}
 	}
 
 	private setPrompt(prompt: string | null): void {

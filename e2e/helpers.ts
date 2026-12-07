@@ -17,9 +17,18 @@ export {
 	TEST_PASSWORD,
 	tokenFrom,
 	uniqueName,
+	unlockTrain,
 	waitForWorld,
 	worldUrl,
 } from "./support/auth";
+export {
+	expectChatCleared,
+	expectChatLine,
+	expectGameNotice,
+	expectNoChatLine,
+	openChat,
+	sendChat,
+} from "./support/chat";
 export {
 	clickFarmTile,
 	clickWorld,
@@ -45,6 +54,7 @@ export {
 	walkToHardwareStore,
 	walkToLivestock,
 	walkToProduceMarket,
+	walkToRealtor,
 	walkToSeedMarket,
 	walkUntilPrompt,
 } from "./support/nav";
