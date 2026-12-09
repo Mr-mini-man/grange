@@ -1,5 +1,6 @@
 import type * as ex from "excalibur";
 import { useInventoryStore } from "../inventory/inventoryStore";
+import { withinBreweryReach } from "./breweryData";
 import type { InputManager } from "./InputManager";
 import {
 	FARM_HOUSE_REACH,
@@ -40,7 +41,7 @@ export class FarmTravel {
 		if (!isOwner || !house) return null;
 		const distance = Math.hypot(player.x - house.x, player.y - house.y);
 		return distance <= FARM_HOUSE_REACH
-			? "Press E or Enter to enter the farmhouse"
+			? "Press E to enter the farmhouse"
 			: null;
 	}
 
@@ -58,6 +59,10 @@ export class FarmTravel {
 		onTalkToNpc: (() => void) | null = null,
 		housePrompt: string | null = null,
 		onOpenHouse: (() => void) | null = null,
+		breweryPosition: ScenePosition | null = null,
+		onOpenBrewery: (() => void) | null = null,
+		signPrompt: string | null = null,
+		onUseSign: (() => void) | null = null,
 	): void {
 		// A nearby gate or barn owns the prompt and the E key while in range.
 		if (gatePrompt) {
@@ -68,12 +73,26 @@ export class FarmTravel {
 		// before the house menu.
 		if (npcPrompt && onTalkToNpc) {
 			this.setPrompt(npcPrompt);
-			if (input.consumePress("KeyE", "Enter")) onTalkToNpc();
+			if (input.consumePress("KeyE")) onTalkToNpc();
 			return;
 		}
 		if (housePrompt && onOpenHouse) {
 			this.setPrompt(housePrompt);
-			if (input.consumePress("KeyE", "Enter")) onOpenHouse();
+			if (input.consumePress("KeyE")) onOpenHouse();
+			return;
+		}
+		if (
+			breweryPosition &&
+			onOpenBrewery &&
+			withinBreweryReach(player.pos, breweryPosition)
+		) {
+			this.setPrompt("Press E to open the brewery");
+			if (input.consumePress("KeyE")) onOpenBrewery();
+			return;
+		}
+		if (signPrompt && onUseSign) {
+			this.setPrompt(signPrompt);
+			if (input.consumePress("KeyE", "Enter")) onUseSign();
 			return;
 		}
 		const nearTrain = isNearFarmTrain(player.pos.x, player.pos.y);

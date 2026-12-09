@@ -6,6 +6,7 @@ import {
 	MARKETPLACE_LIVESTOCK_ENTRANCE,
 	MARKETPLACE_BANK_ENTRANCE,
 	MARKETPLACE_HARDWARE_ENTRANCE,
+	MARKETPLACE_REALTOR_ENTRANCE,
 	MARKETPLACE_COLUMNS,
 	MARKETPLACE_MIN_COLUMN,
 	MARKETPLACE_MIN_ROW,
@@ -26,6 +27,15 @@ import { addProps, addTerrain } from "./sceneRendering";
 import { findTrainRest, TrainController } from "./train";
 import { farmTrainOptions } from "./trainOptions";
 import {
+	MarketplaceWalt,
+	marketWaltPosition,
+	shouldShowMarketWalt,
+	WALT_MARKET_SPAWN,
+	WALT_REACH,
+} from "./marketplaceWalt";
+import { useGameStore } from "../store";
+import { useNpcStore } from "./npcStore";
+import {
 	type SceneActivationData,
 	WalkingScene,
 	type WorldArea,
@@ -33,6 +43,8 @@ import {
 
 export class MarketplaceScene extends WalkingScene {
 	private train?: TrainController;
+	private walt?: MarketplaceWalt;
+	private autoWaltShownStage: string | null = null;
 
 	constructor(
 		onPromptChange: (prompt: string | null) => void,
@@ -40,6 +52,8 @@ export class MarketplaceScene extends WalkingScene {
 		onOpenMarket: (market: MarketId) => void,
 		onOpenTravel: () => void,
 		onPlayerPosition: (position: { x: number; y: number }) => void,
+		onOpenRealtor: () => void,
+		private readonly onTalkToWalt?: () => void,
 	) {
 		super({
 			area: "Marketplace",
@@ -52,7 +66,7 @@ export class MarketplaceScene extends WalkingScene {
 			interactions: [
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
-					prompt: "Press E or Enter to board the train",
+					prompt: "Press E to board the train",
 					canInteract: () => this.train?.canBoard() ?? false,
 					action: onOpenTravel,
 				},
@@ -63,9 +77,12 @@ export class MarketplaceScene extends WalkingScene {
 					action: () => onOpenMarket("train-depot"),
 				},
 				{
-					position: ex.vec(MARKETPLACE_BANK_ENTRANCE.x, MARKETPLACE_BANK_ENTRANCE.y),
+					position: ex.vec(
+						MARKETPLACE_BANK_ENTRANCE.x,
+						MARKETPLACE_BANK_ENTRANCE.y,
+					),
 					destination: "bank",
-					prompt: "Press E or Enter to enter the bank",
+					prompt: "Press E to enter the bank",
 					radius: 72,
 				},
 				{
@@ -73,9 +90,18 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_HARDWARE_ENTRANCE.x,
 						MARKETPLACE_HARDWARE_ENTRANCE.y,
 					),
-					prompt: "Press E or Enter to shop at the hardware store",
+					prompt: "Press E to shop at the hardware store",
 					radius: 95,
 					action: () => onOpenMarket("hardware"),
+				},
+				{
+					position: ex.vec(
+						MARKETPLACE_REALTOR_ENTRANCE.x,
+						MARKETPLACE_REALTOR_ENTRANCE.y,
+					),
+					prompt: "Press E to visit the realtor",
+					radius: 90,
+					action: onOpenRealtor,
 				},
 				{
 					position: ex.vec(
@@ -83,7 +109,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_LIVESTOCK_ENTRANCE.y,
 					),
 					destination: "livestock-market",
-					prompt: "Press E or Enter to enter the livestock market",
+					prompt: "Press E to enter the livestock market",
 					radius: 72,
 				},
 				{
@@ -92,7 +118,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_CASINO_ENTRANCE.y,
 					),
 					destination: "casino",
-					prompt: "Press E or Enter to enter the casino",
+					prompt: "Press E to enter the casino",
 					radius: 105,
 				},
 				{
@@ -100,7 +126,7 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_SEED_MARKET_ENTRANCE.x,
 						MARKETPLACE_SEED_MARKET_ENTRANCE.y,
 					),
-					prompt: "Press E or Enter to enter the seed market",
+					prompt: "Press E to enter the seed market",
 					radius: 95,
 					action: () => onOpenMarket("seed"),
 				},
@@ -109,9 +135,22 @@ export class MarketplaceScene extends WalkingScene {
 						MARKETPLACE_PRODUCE_MARKET_ENTRANCE.x,
 						MARKETPLACE_PRODUCE_MARKET_ENTRANCE.y,
 					),
-					prompt: "Press E or Enter to enter the produce market",
+					prompt: "Press E to enter the produce market",
 					radius: 95,
 					action: () => onOpenMarket("produce"),
+				},
+				{
+					position: ex.vec(WALT_MARKET_SPAWN.x, WALT_MARKET_SPAWN.y),
+					prompt: "Press E or Enter to talk to Walt",
+					canInteract: () => {
+						const hasTrain =
+							useGameStore.getState().activeFarm?.has_train ?? true;
+						const stage = useNpcStore.getState().status?.stage;
+						if (!shouldShowMarketWalt(hasTrain, stage)) return false;
+						const pos = marketWaltPosition(stage);
+						return this.player.pos.distance(ex.vec(pos.x, pos.y)) <= WALT_REACH;
+					},
+					action: () => this.onTalkToWalt?.(),
 				},
 			],
 			onAreaChange,
@@ -136,6 +175,7 @@ export class MarketplaceScene extends WalkingScene {
 			this,
 			farmTrainOptions(),
 		);
+		this.walt = new MarketplaceWalt(this);
 		this.addPlayer();
 	}
 
@@ -144,6 +184,7 @@ export class MarketplaceScene extends WalkingScene {
 	): void {
 		super.onActivate(context);
 		this.train?.reset(context.data?.trainArriving ?? false);
+		this.autoWaltShownStage = null;
 	}
 
 	override onPreUpdate(engine: ex.Engine, _delta: number): void {
@@ -159,6 +200,20 @@ export class MarketplaceScene extends WalkingScene {
 			return;
 		}
 		this.player.graphics.visible = true;
+		const hasTrain = useGameStore.getState().activeFarm?.has_train ?? true;
+		const stage = useNpcStore.getState().status?.stage;
+		this.walt?.update(hasTrain, stage);
+
+		if (
+			!hasTrain &&
+			(stage === "complete" || stage === "poker_won") &&
+			this.autoWaltShownStage !== stage &&
+			!this.paused
+		) {
+			this.autoWaltShownStage = stage;
+			this.onTalkToWalt?.();
+		}
+
 		this.walkFrame(engine, step);
 	}
 

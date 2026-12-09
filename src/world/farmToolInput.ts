@@ -1,5 +1,6 @@
 import type * as ex from "excalibur";
 import { catalystForItem } from "../../shared/crops";
+import { isChatComposing } from "../chat/chatStore";
 import { activateCatalyst } from "../inventory/catalystUse";
 import { farmToolForItem } from "../inventory/items";
 import { isInventoryBlockingInput } from "../inventory/inventoryStore";
@@ -46,6 +47,8 @@ export interface FarmToolHost {
 	performAction(column: number, row: number): void;
 	/** True when the shovel click landed on another player. */
 	bonkAt(pos: ex.Vector): boolean;
+	sign?: import("./storylineSign").StorylineSign;
+	onUseSign?: () => void;
 }
 
 /**
@@ -70,9 +73,12 @@ export class FarmToolInput {
 				return;
 			}
 			if (this.host.barn.handleClick(evt.worldPos, item, this.host.farmProps)) return;
+			if (this.host.sign?.handleClick(evt.worldPos)) { this.host.onUseSign?.(); return; }
 			const farm = useGameStore.getState().activeFarm;
 			if (item && isMovablePropAsset(item) && farm) {
 				if (!this.mayMoveProps()) return this.host.reportReadOnly();
+				if (item === "brewery" && useGameStore.getState().username !== this.host.owner)
+					return this.host.report("Only the farm owner can place the brewery.");
 				if ((farm.prop_inventory[item] ?? 0) > 0)
 					this.host.placement.start(item, evt.worldPos, this.host.player.pos, farm);
 				else this.host.report(`No ${item} in inventory.`);
@@ -148,7 +154,9 @@ export class FarmToolInput {
 	}
 
 	private disabled(): boolean {
-		return this.host.isDeactivated() || isInventoryBlockingInput();
+		return (
+			this.host.isDeactivated() || isInventoryBlockingInput() || isChatComposing()
+		);
 	}
 
 	applyAt(worldPos: ex.Vector): void {
@@ -205,7 +213,7 @@ export class FarmToolInput {
 				this.host.report("Only the farm owner can pick up animals.");
 				return;
 			}
-			pickupAnimal(this.host.owner, clickedAnimal.species, clickedAnimal.x, clickedAnimal.y,
+			pickupAnimal(this.host.owner, clickedAnimal.species, clickedAnimal.x, clickedAnimal.y, clickedAnimal.id,
 				(message) => this.host.report(message));
 			return;
 		}

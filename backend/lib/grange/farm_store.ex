@@ -87,7 +87,7 @@ defmodule Grange.FarmStore do
   """
   @spec action(String.t(), map(), String.t()) :: {:ok, map()} | {:error, String.t()}
   def action(owner, action, actor) when is_binary(actor) do
-    case normalize(action) do
+    case FarmAction.normalize(action) do
       {:ok, kind, x, y, opts} -> run(owner, actor, kind, x, y, opts)
       :error -> {:error, "invalid action"}
     end
@@ -234,8 +234,8 @@ defmodule Grange.FarmStore do
   defp mutate(owner, _actor, :place_animal, x, y, opts),
     do: FarmAnimals.place(owner, opts[:animal], x, y)
 
-  defp mutate(owner, _actor, :remove_animal, x, y, _opts),
-    do: FarmAnimals.pickup(owner, x, y)
+  defp mutate(owner, _actor, :remove_animal, x, y, opts),
+    do: FarmAnimals.pickup(owner, x, y, opts[:animal_id])
 
   defp mutate(owner, _actor, kind, x, y, _opts)
        when kind in [:place_sprinkler, :remove_sprinkler],
@@ -325,32 +325,6 @@ defmodule Grange.FarmStore do
 
     :ok
   end
-
-  defp normalize(action) when is_map(action) do
-    kind = FarmAction.kind(fetch(action, "kind"))
-    x = to_integer(fetch(action, "x"))
-    y = to_integer(fetch(action, "y"))
-
-    if kind && is_integer(x) && is_integer(y) do
-      {:ok, kind, x, y, FarmAction.opts(action)}
-    else
-      :error
-    end
-  end
-
-  defp normalize(_action), do: :error
-
-  defp fetch(map, key), do: Map.get(map, key) || Map.get(map, String.to_atom(key))
-  defp to_integer(value) when is_integer(value), do: value
-
-  defp to_integer(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {int, ""} -> int
-      _ -> nil
-    end
-  end
-
-  defp to_integer(_value), do: nil
 
   defp tile_at(owner, x, y) do
     Repo.one(from(t in Tile, where: t.owner == ^owner and t.x == ^x and t.y == ^y))

@@ -12,6 +12,17 @@ config :grange, bank_day_ms: 86_400_000
 # The global day/night clock broadcasts a snapshot every second in dev/prod.
 config :grange, start_world_clock: true
 
+# Automatic administrator creation is opt-in and disabled by default. Even when
+# enabled it never runs in production. Credentials must come from the
+# environment; there is no built-in default login.
+config :grange, start_admin: false
+config :grange, env: config_env()
+
+config :grange,
+  admin_username: nil,
+  admin_email: nil,
+  admin_password: nil
+
 config :grange, GrangeWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],
@@ -29,6 +40,14 @@ config :phoenix, :json_library, Jason
 # the safe default; production overrides it with Mailtrap in runtime.exs.
 config :grange, :mailer, Grange.Mailer.Console
 config :grange, :app_url, "http://localhost:3200"
+
+# WebRTC voice chat ICE servers. Public STUN is enough for most home networks;
+# production can add a TURN relay from the deploy environment (runtime.exs).
+config :grange, :voice,
+  stun_urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"],
+  turn_url: nil,
+  turn_username: nil,
+  turn_credential: nil
 
 config :logger, :console,
   format: "$time $metadata[$level] $message\n",

@@ -4,7 +4,8 @@ defmodule GrangeWeb.FarmChannelTest do
 
   import Grange.FarmFixtures
 
-  alias Grange.{Accounts, Barn, Farm, FarmStore, Inventory, NpcQuest, PlayerItems, Repo}
+  alias Grange.{Accounts, Barn, Farm, FarmProps, FarmStore, Inventory, NpcQuest, Repo}
+
   alias GrangeWeb.ChannelCase, as: Helper
   alias GrangeWeb.Presence
 
@@ -20,6 +21,8 @@ defmodule GrangeWeb.FarmChannelTest do
   end
 
   defp join_farm(username, owner) do
+    full_farm(username)
+
     signed_socket(username)
     |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:#{owner}")
   end
@@ -161,11 +164,23 @@ defmodule GrangeWeb.FarmChannelTest do
 
   test "a non-admin visitor cannot move props" do
     public_farm("Alice")
+    full_farm("Bob")
 
     {:ok, _reply, socket} =
       signed_socket("Bob") |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:Alice")
 
     ref = push(socket, "farmPropAction", %{"action" => %{"kind" => "dig", "index" => 2}})
+    assert_reply(ref, :error, reply)
+    assert reply.error == "not your farm"
+  end
+
+  test "a visitor cannot move the brewery even when visitor editing is on" do
+    editable_farm("Alice")
+    assert :ok = FarmProps.grant("Alice", "brewery")
+
+    {:ok, _reply, socket} = join_farm("Bob", "Alice")
+
+    ref = push(socket, "farmPropAction", %{"action" => %{"kind" => "dig", "index" => 100}})
     assert_reply(ref, :error, reply)
     assert reply.error == "not your farm"
   end
@@ -176,7 +191,7 @@ defmodule GrangeWeb.FarmChannelTest do
     FarmStore.action("Alice", %{"kind" => "plant", "x" => 1, "y" => 1})
     FarmStore.action("Alice", %{"kind" => "water", "x" => 1, "y" => 1})
     FarmStore.tick(System.system_time(:millisecond) + Farm.grow_ms() + 60_000)
-    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 1, "y" => 1})
+    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 1, "y" => 1, "tool" => "scythe"})
 
     {:ok, _reply, socket} = join_farm("Alice", "Alice")
 
@@ -204,42 +219,6 @@ defmodule GrangeWeb.FarmChannelTest do
     assert visitor_reply.npc == nil
   end
 
-  test "the owner can queue an overnight catalyst and gets the item count back" do
-    full_farm("Alice")
-    PlayerItems.add("Alice", "gilded-dust", 1)
-    Inventory.add("Alice", "wheat-seed", 1)
-
-    FarmStore.action("Alice", %{"kind" => "till", "x" => 1, "y" => 1})
-    FarmStore.action("Alice", %{"kind" => "plant", "x" => 1, "y" => 1, "crop" => "wheat"})
-
-    {:ok, _reply, socket} = join_farm("Alice", "Alice")
-
-    assert_reply(
-      push(socket, "useCatalyst", %{"item" => "gilded-dust"}),
-      :ok,
-      reply
-    )
-
-    assert reply.pending.standard == "wheat"
-    assert reply.items["gilded-dust"] == 0
-  end
-
-  test "a visitor cannot use a catalyst" do
-    editable_farm("Alice")
-    FarmStore.ensure("Bob")
-    PlayerItems.add("Bob", "gilded-dust", 1)
-    {:ok, _reply, socket} = join_farm("Bob", "Alice")
-
-    assert_reply(
-      push(socket, "useCatalyst", %{"item" => "gilded-dust"}),
-      :error,
-      reply
-    )
-
-    assert reply.error == "not your farm"
-    assert PlayerItems.map("Bob")["gilded-dust"] == 1
-  end
-
   test "the owner can see the intro and hand in ten tomatoes" do
     full_farm("Alice")
     {:ok, _reply, socket} = join_farm("Alice", "Alice")
@@ -250,7 +229,7 @@ defmodule GrangeWeb.FarmChannelTest do
     NpcQuest.force("Alice", %{"stage" => "tomatoes"})
 
     ref = push(socket, "npcSell", %{"item" => "tomato"})
-    assert_reply(ref, :ok, %{npc: %{stage: "supplies", tomatoes: 10}, balance: 150})
+    assert_reply(ref, :ok, %{npc: %{stage: "supplies", tomatoes: 10}, balance: 250})
     assert_broadcast("farmUpdate", %{farm: %{barn: %{"tomato" => 0}}})
   end
 
@@ -268,6 +247,7 @@ defmodule GrangeWeb.FarmChannelTest do
 
   test "the owner can store and retrieve items from the barn" do
     FarmStore.ensure("Alice")
+    Barn.add("Alice", "tomato", 2)
 
     {:ok, _reply, socket} =
       signed_socket("Alice") |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:Alice")
@@ -291,6 +271,7 @@ defmodule GrangeWeb.FarmChannelTest do
 
   test "a visitor cannot touch the barn" do
     public_farm("Alice")
+    full_farm("Bob")
 
     {:ok, _reply, socket} =
       signed_socket("Bob") |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:Alice")

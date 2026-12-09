@@ -25,6 +25,15 @@ export default defineConfig({
 	reporter: [["list"], ["html", { open: "never" }]],
 	use: {
 		baseURL: BASE_URL,
+		// Voice specs need a fake microphone; both flags make headless Chromium
+		// answer the permission prompt and emit a synthetic audio track.
+		permissions: ["microphone"],
+		launchOptions: {
+			args: [
+				"--use-fake-device-for-media-stream",
+				"--use-fake-ui-for-media-stream",
+			],
+		},
 	},
 	webServer: {
 		// Phoenix serves the built SPA (from backend/priv/static), so e2e
@@ -43,6 +52,7 @@ export default defineConfig({
 			// speed.
 			GRANGE_GROW_MS: process.env.GRANGE_GROW_MS ?? "100",
 			GRANGE_TICK_MS: process.env.GRANGE_TICK_MS ?? "100",
+			GRANGE_BREW_MS: process.env.GRANGE_BREW_MS ?? "100",
 			// Argon2 is deliberately slow in dev; e2e registers ~50 accounts.
 			GRANGE_FAST_HASH: "1",
 			// Opt into the Playwright-only gameplay overrides (3x walking and

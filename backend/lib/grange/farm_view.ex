@@ -8,6 +8,7 @@ defmodule Grange.FarmView do
   alias Grange.{
     Barn,
     BarnStorage,
+    Brewing,
     FarmAnimals,
     FarmFences,
     FarmGates,
@@ -43,8 +44,11 @@ defmodule Grange.FarmView do
       land_level: farm.land_level,
       is_public: farm.is_public,
       visitor_edit: farm.visitor_edit,
+      sign_text: farm.sign_text,
+      has_train: farm.has_train,
       prop_overrides: FarmProps.overrides(owner),
       prop_inventory: FarmProps.inventory(owner),
+      brewery: Brewing.status(owner),
       storage: BarnStorage.inventory(farm),
       train: FarmTrain.view(farm),
       time: time,
@@ -74,7 +78,8 @@ defmodule Grange.FarmView do
       watered: Map.get(counts, :watered, 0),
       ready: Map.get(counts, :ready, 0),
       tomatoes: tomatoes,
-      is_public: farm.is_public
+      is_public: farm.is_public,
+      has_train: farm.has_train
     }
   end
 

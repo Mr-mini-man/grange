@@ -225,7 +225,12 @@ export class TrainController {
 
 	/** Whether the train is parked and the player may board it. */
 	canBoard(): boolean {
-		return this.isParked();
+		return this.actor.graphics.visible && this.isParked();
+	}
+
+	setVisible(visible: boolean): void {
+		this.actor.graphics.visible = visible;
+		if (!visible) this.smokeActor.graphics.visible = false;
 	}
 
 	/** True only while the train sits at its stop, so the player is on the
@@ -322,10 +327,7 @@ export class TrainController {
 	): void {
 		// A better engine shrinks the trip; recompute it here so an upgrade
 		// bought mid-session takes effect on the next ride.
-		this.travelMs = Math.max(
-			PIXEL_STEP_MS,
-			Math.round(BASE_TRAVEL_MS * trainSpeedFactor(this.options.getEngine?.() ?? 0)),
-		);
+		this.travelMs = Math.max(PIXEL_STEP_MS, Math.round(BASE_TRAVEL_MS * trainSpeedFactor(this.options.getEngine?.() ?? 0)));
 		this.travelSteps = this.travelMs / PIXEL_STEP_MS;
 		this.fromX = fromX;
 		this.toX = toX;
