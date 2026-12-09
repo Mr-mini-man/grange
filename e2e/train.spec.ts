@@ -13,10 +13,10 @@ import {
 test("the train depot sells engine and cart upgrades", async ({ page }) => {
 	await registerFast(page, uniqueName("Engineer"), { area: "marketplace" });
 
-	// Top up so the depot is affordable (the economy endpoint trusts deltas),
-	// then reload so the client reads the new balance from the account.
-	const topUp = await page.request.post(`${BASE}/api/economy/transaction`, {
-		data: { delta: 1000 },
+	// Top up with the dev wallet fixture so the depot is affordable, then let
+	// the client read the new balance from the account.
+	const topUp = await page.request.post(`${BASE}/api/dev/fund-wallet`, {
+		data: { amount: 1000 },
 	});
 	expect(topUp.ok()).toBeTruthy();
 	await page.goto(worldUrl("marketplace"));
@@ -52,7 +52,9 @@ test("the train depot sells engine and cart upgrades", async ({ page }) => {
 });
 
 test("the owner loads and unloads a cart's cargo", async ({ page }) => {
-	await registerFast(page, uniqueName("Hauler"));
+	// New accounts start without a train (the storyline hides it), so unlock it
+	// before entering the farm.
+	await registerFast(page, uniqueName("Hauler"), { train: true });
 	await expect(page).toHaveURL(/\/world$/);
 	await waitForWorld(page);
 
