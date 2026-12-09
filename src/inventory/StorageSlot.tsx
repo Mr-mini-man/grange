@@ -76,7 +76,9 @@ export function StorageSlot({
 			data-testid={`barn-slot-${index}`}
 			data-item={itemId ?? ""}
 			data-count={count}
-			title={def ? `${def.name} — click or shift-click to take` : "Empty storage slot"}
+			title={
+				def ? `${def.name} — click or shift-click to take` : "Empty storage slot"
+			}
 			className={`inv-slot${itemId ? " inv-slot-filled" : ""}`}
 			draggable={Boolean(itemId)}
 			onDragStart={onDragStart}

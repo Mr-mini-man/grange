@@ -167,12 +167,7 @@ defmodule Grange.FarmStoreTest do
     FarmStore.action("Alice", %{"kind" => "plant", "x" => 0, "y" => 0})
     grow("Alice", 0, 0)
 
-    FarmStore.action("Alice", %{
-      "kind" => "harvest",
-      "x" => 0,
-      "y" => 0,
-      "tool" => "scythe"
-    })
+    FarmStore.action("Alice", %{"kind" => "harvest", "x" => 0, "y" => 0, "tool" => "scythe"})
 
     assert {:ok, view} = FarmStore.sell("Alice", "tomato", 1)
     assert view.tomatoes == 0

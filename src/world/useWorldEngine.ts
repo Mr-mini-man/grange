@@ -38,6 +38,7 @@ interface WorldEngineOptions {
 	setEngineReady: (ready: boolean) => void;
 	setEngineError: (failed: boolean) => void;
 	setMarket: (market: MarketId) => void;
+	setPlayerPos: (position: { x: number; y: number }) => void;
 }
 
 interface SceneCallbacks {
@@ -48,6 +49,7 @@ interface SceneCallbacks {
 	setCasinoOverlay: (overlay: CasinoOverlay | null) => void;
 	setFishingOpen: (open: boolean) => void;
 	openHouseMenu: () => void;
+	openSign: () => void;
 	openNpcTrade: () => void;
 	openBrewery: () => void;
 	openFarmTravelMenu: () => void;
@@ -116,6 +118,7 @@ export function useWorldEngine(
 				scene.setMenuPaused(true);
 				optionsRef.current.openBrewery();
 			},
+			() => optionsRef.current.openSign(),
 			() => optionsRef.current.openFarmTravelMenu(),
 			() => optionsRef.current.openSignTravel?.(),
 		);
@@ -135,6 +138,7 @@ export function useWorldEngine(
 				optionsRef.current.setMarket(id);
 			},
 			() => optionsRef.current.openMarketplaceTravelMenu(),
+			(position) => optionsRef.current.setPlayerPos(position),
 			() => {
 				marketplace.setPaused(true);
 				optionsRef.current.openRealtor();
