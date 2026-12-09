@@ -101,8 +101,8 @@ describe("produce stall catalog", () => {
 });
 
 describe("produce secondary tabs", () => {
-	it("keeps fish, rods, and tools off the crop grid", () => {
-		expect(PRODUCE_SECONDARY_TABS).toEqual(["fish", "rods", "tools"]);
+	it("keeps secondary categories off the crop grid", () => {
+		expect(PRODUCE_SECONDARY_TABS).toEqual(["animal-products", "fish", "rods", "tools"]);
 		expect(PRODUCE_SECONDARY_TABS).not.toContain("sell");
 	});
 });

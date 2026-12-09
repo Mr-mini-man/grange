@@ -17,6 +17,7 @@ import {
 	MARKETPLACE_TRAIN_DEPOT,
 	MARKETPLACE_TRAIN_STOP,
 	MARKETPLACE_WIDTH,
+	BUTCHER_ENTRANCE,
 	marketplaceProps,
 	marketplaceTerrainAt,
 } from "./marketplaceData";
@@ -138,6 +139,12 @@ export class MarketplaceScene extends WalkingScene {
 					prompt: "Press E to enter the produce market",
 					radius: 95,
 					action: () => onOpenMarket("produce"),
+				},
+				{
+					position: ex.vec(BUTCHER_ENTRANCE.x, BUTCHER_ENTRANCE.y),
+					prompt: "Press E to visit the butcher",
+					radius: 65,
+					action: () => onOpenMarket("butcher"),
 				},
 				{
 					position: ex.vec(WALT_MARKET_SPAWN.x, WALT_MARKET_SPAWN.y),

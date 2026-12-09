@@ -16,6 +16,7 @@ defmodule Grange.FarmView do
     FarmRecord,
     FarmSprinklers,
     FarmTrain,
+    Inventory,
     Repo,
     Tile,
     WorldClock
@@ -32,6 +33,7 @@ defmodule Grange.FarmView do
       owner: owner,
       tiles: tiles(owner),
       barn: barn,
+      livestock_goods: Map.take(Inventory.holdings(owner), ~w(egg milk chicken beef mutton pork)),
       tomatoes: Map.get(barn, "tomato", 0),
       fences: FarmFences.list(owner),
       fence_count: farm.fence_count,
