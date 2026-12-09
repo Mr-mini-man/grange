@@ -319,6 +319,7 @@ defmodule GrangeWeb.FarmChannel do
       {:error, reason} -> {:reply, {:error, %{error: reason}}, socket}
     end
   end
+
   defp track(username, owner, x, y) do
     topic = "farm:" <> owner
     meta = %{name: username, x: x, y: y, at: System.system_time(:millisecond)}

@@ -46,6 +46,8 @@ defmodule GrangeWeb.FarmChannelTrainTest do
 
   test "a visitor cannot touch the train's cargo" do
     public_farm("Alice")
+    # Main's storyline gate only lets train-owning visitors onto a public farm.
+    set_farm!("Bob", has_train: true)
 
     {:ok, _reply, socket} =
       signed_socket("Bob") |> subscribe_and_join(GrangeWeb.FarmChannel, "farm:Alice")
