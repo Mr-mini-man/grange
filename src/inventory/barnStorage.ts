@@ -1,4 +1,4 @@
-import { isMovablePropAsset } from "../world/mapData";
+import { isDecorPropAsset, isMovablePropAsset } from "../world/mapData";
 import { ITEMS, type ItemId } from "./items";
 
 /**
@@ -27,17 +27,127 @@ export function barnEntries(storage: Record<string, number>): BarnEntry[] {
 		.map(([itemId, count]) => ({ itemId: itemId as ItemId, count }));
 }
 
+/** One item id per barn slot, or null when the slot is empty. */
+export type BarnLayout = (ItemId | null)[];
+
+export function emptyBarnLayout(): BarnLayout {
+	return Array<ItemId | null>(BARN_SLOTS).fill(null);
+}
+
 /**
- * Buildings and decor keep the farm spot recorded by their `farm_props` row, so
- * storing one would strand it. The server refuses these deposits too.
+ * Reconciles a client-side slot layout against the authoritative server
+ * storage map: keeps existing slot positions for items still in storage, and
+ * places any new items into the first free slots in alphabetical order.
+ */
+export function reconcileBarnLayout(
+	layout: BarnLayout,
+	storage: Record<string, number>,
+): (BarnEntry | null)[] {
+	const next = emptyBarnLayout();
+	const seen = new Set<ItemId>();
+
+	for (let i = 0; i < BARN_SLOTS; i += 1) {
+		const id = layout[i];
+		if (!id || seen.has(id) || (storage[id] ?? 0) <= 0) continue;
+		next[i] = id;
+		seen.add(id);
+	}
+
+	const missing = Object.entries(storage)
+		.filter(([id, count]) => count > 0 && !seen.has(id as ItemId))
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([id]) => id as ItemId);
+
+	let cursor = 0;
+	for (const id of missing) {
+		while (cursor < BARN_SLOTS && next[cursor] !== null) cursor += 1;
+		if (cursor >= BARN_SLOTS) break;
+		next[cursor] = id;
+		seen.add(id);
+	}
+
+	return next.map((id) =>
+		id ? { itemId: id, count: storage[id] ?? 0 } : null,
+	);
+}
+
+/** Moves `item` into `targetIndex`, clearing any earlier slot it occupied. */
+export function placeInBarnLayout(
+	layout: BarnLayout,
+	item: ItemId,
+	targetIndex: number,
+): BarnLayout {
+	if (targetIndex < 0 || targetIndex >= BARN_SLOTS) return layout;
+	const existing = layout[targetIndex];
+	if (existing !== null && existing !== item) return layout;
+	const next = layout.map((id) => (id === item ? null : id));
+	next[targetIndex] = item;
+	return next;
+}
+
+/** Swaps the contents of two barn slots. */
+export function swapBarnLayout(
+	layout: BarnLayout,
+	fromIndex: number,
+	toIndex: number,
+): BarnLayout {
+	if (
+		fromIndex === toIndex ||
+		fromIndex < 0 ||
+		fromIndex >= BARN_SLOTS ||
+		toIndex < 0 ||
+		toIndex >= BARN_SLOTS
+	) {
+		return layout;
+	}
+	const next = [...layout];
+	[next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+	return next;
+}
+
+const STORAGE_PREFIX = "grange:barn-layout:";
+
+/** Loads a farm's remembered barn slot order from localStorage. */
+export function loadBarnLayout(owner: string): BarnLayout {
+	try {
+		const raw = globalThis.localStorage?.getItem(`${STORAGE_PREFIX}${owner}`);
+		if (!raw) return emptyBarnLayout();
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return emptyBarnLayout();
+		return Array.from({ length: BARN_SLOTS }, (_, i) => {
+			const val = parsed[i];
+			return typeof val === "string" && val in ITEMS ? (val as ItemId) : null;
+		});
+	} catch {
+		return emptyBarnLayout();
+	}
+}
+
+/** Persists a farm's barn slot order so it survives a reload. */
+export function saveBarnLayout(owner: string, layout: BarnLayout): void {
+	try {
+		globalThis.localStorage?.setItem(
+			`${STORAGE_PREFIX}${owner}`,
+			JSON.stringify(layout),
+		);
+	} catch {
+		// Ignore storage quota / SSR errors.
+	}
+}
+
+/**
+ * Core buildings keep the farm spot recorded by their `farm_props` row, so
+ * storing one would strand it. Decorations are movable and tradable, so they
+ * may be stored; the server routes them through their `farm_props` row.
  */
 export function isBarnStorable(itemId: string): boolean {
-	return !isMovablePropAsset(itemId);
+	return !isMovablePropAsset(itemId) || isDecorPropAsset(itemId);
 }
 
 /**
  * Items whose authoritative count the farm broadcast mirrors into the inventory
- * (produce, drinks, livestock, and the farm's fence/gate/sprinkler supply).
+ * (produce, drinks, livestock, decorations, and the farm's fence/gate/sprinkler
+ * supply).
  *
  * A withdrawal moves the stack back into that count, so the following
  * `farmUpdate` restores it. Adding it locally as well would double it.
@@ -48,6 +158,7 @@ export function isFarmMirroredItem(itemId: ItemId): boolean {
 		kind === "crop" ||
 		kind === "drink" ||
 		kind === "animal" ||
+		isDecorPropAsset(itemId) ||
 		itemId === "fence" ||
 		itemId === "gate" ||
 		itemId === "sprinkler"

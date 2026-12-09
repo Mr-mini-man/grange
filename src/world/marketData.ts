@@ -4,8 +4,8 @@ import {
 	FISH,
 	FISH_ORDER,
 	type FishId,
-	RODS,
 	ROD_ORDER,
+	RODS,
 	type RodId,
 } from "./fishingData";
 
@@ -23,7 +23,8 @@ export type MarketCategoryId =
 	| "supplies"
 	| "equipment"
 	| "build"
-	| "materials";
+	| "materials"
+	| "decor";
 
 /**
  * A good that can be traded at a market. Produce ids double as crop ids, and
@@ -266,6 +267,13 @@ export const MARKET_CATEGORIES: Record<MarketCategoryId, MarketCategory> = {
 		items: ["fence", "gate"],
 		slots: 8,
 	},
+	decor: {
+		id: "decor",
+		label: "Decorations",
+		description: "Buy decorations, or sell carried pieces back.",
+		items: [],
+		slots: 12,
+	},
 };
 
 export interface MarketDefinition {
@@ -292,7 +300,7 @@ export const MARKETS: Record<MarketId, MarketDefinition> = {
 	hardware: {
 		id: "hardware",
 		title: "Hardware Store",
-		categories: ["materials", "equipment", "build", "supplies"],
+		categories: ["materials", "equipment", "build", "supplies", "decor"],
 		defaultCategory: "materials",
 	},
 };
