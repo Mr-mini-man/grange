@@ -69,7 +69,7 @@ export class MarketplaceScene extends WalkingScene {
 			interactions: [
 				{
 					position: ex.vec(MARKETPLACE_TRAIN_STOP.x, MARKETPLACE_TRAIN_STOP.y),
-					prompt: "Press E to board or load the train",
+					prompt: "Press E to board the train or load animals",
 					canInteract: () => this.train?.canBoard() ?? false,
 					action: () => {
 						if (useLeadStore.getState().animals.length > 0) {
